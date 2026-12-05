@@ -20,8 +20,12 @@ fn setup(s: &mut State, waker: Waker) {
     s.waker = Some(waker);
 }
 
-fn poll(s: &mut State, now: f64, _: &mut Tx) -> bool {
-    s.poll(now)
+fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
+    let active = s.poll(now);
+    if active {
+        tx.wake_after(std::time::Duration::ZERO);
+    }
+    active
 }
 
 fn main() {

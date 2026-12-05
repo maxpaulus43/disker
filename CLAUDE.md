@@ -96,6 +96,8 @@ target/debug/disker --script scripts/<flow>.json --frames 24 --every 3 --strip s
 - `disker --scan-report <path> [--mft] [--report-out file]` prints engine, time, totals and the largest children without opening a window.
 - Scenes: `start`, `scanning`, `map`, `reveal`, `drilled`, `zoom`, `zoom-out`, `hover`, `smaller`, `staged`, `collector`, `flight`, `countdown`, `deleted`, `menu`, `protected`.
 - Rune `Color` is linear-light; hex values must be sRGB-decoded (see `look.rs`).
+- A `poll` that steps its own animation must call `tx.wake_after(Duration::ZERO)` while it is animating; returning `true` does not schedule the next frame in a real window. Headless runs render every frame regardless, so they cannot show this.
+- Smoothness is measured in a real window on the wall clock, not headlessly: `target/debug/disker --scene map --window-script scripts/drill-hold.json --native --trace target/native.jsonl`, then `node scripts/frame-times.js target/native.jsonl`. It prints each run of consecutive frames with its fps and frame-gap p50/p95/max. An animation must show as one unbroken run for its full duration, with max gap under about two frames at the paced rate.
 
 ## Status
 
