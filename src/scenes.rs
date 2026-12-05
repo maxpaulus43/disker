@@ -7,6 +7,8 @@ fn base(s: &mut State) {
     s.elevated = false;
     s.sync = true;
     s.pending_scan = None;
+    s.update = None;
+    s.update_check = None;
     s.screen = Screen::Start;
 }
 
@@ -143,4 +145,16 @@ pub const ALL: &[(&str, fn(&mut State))] = &[
     ("deleted", deleted),
     ("menu", menu),
     ("protected", protected),
+    ("icon", icon),
+    ("update", update),
 ];
+
+fn update(s: &mut State) {
+    base(s);
+    s.update = Some("0.2.0".to_string());
+}
+
+fn icon(s: &mut State) {
+    base(s);
+    s.screen = Screen::Icon;
+}

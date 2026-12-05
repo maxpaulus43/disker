@@ -94,16 +94,24 @@ target/debug/disker --script scripts/<flow>.json --frames 24 --every 3 --strip s
 - `DISKER_SYNC=1` makes scans and deletes run inline, so a headless run on the virtual clock sees their results. A folder path as a positional argument scans it at launch: `DISKER_SYNC=1 target/debug/disker <folder> --script scripts/delete-flow.json --snap out.png --at 8`.
 - Sidebar rows are keyed `row/<id>` with `row/<id>/stage` for the stage button; ids are stable for an unchanged folder. Get them from `--tree` before writing a script. Each run of a delete script really deletes, so run it once per sandbox state.
 - `disker --scan-report <path> [--mft] [--report-out file]` prints engine, time, totals and the largest children without opening a window.
-- Scenes: `start`, `scanning`, `map`, `reveal`, `drilled`, `zoom`, `zoom-out`, `hover`, `smaller`, `staged`, `collector`, `flight`, `countdown`, `deleted`, `menu`, `protected`.
+- Scenes: `start`, `scanning`, `map`, `reveal`, `drilled`, `zoom`, `zoom-out`, `hover`, `smaller`, `staged`, `collector`, `flight`, `countdown`, `deleted`, `menu`, `protected`, `icon`, `update`.
 - Rune `Color` is linear-light; hex values must be sRGB-decoded (see `look.rs`).
 - A `poll` that steps its own animation must call `tx.wake_after(Duration::ZERO)` while it is animating; returning `true` does not schedule the next frame in a real window. Headless runs render every frame regardless, so they cannot show this.
 - Smoothness is measured in a real window on the wall clock, not headlessly: `target/debug/disker --scene map --window-script scripts/drill-hold.json --native --trace target/native.jsonl`, then `node scripts/frame-times.js target/native.jsonl`. It prints each run of consecutive frames with its fps and frame-gap p50/p95/max. An animation must show as one unbroken run for its full duration, with max gap under about two frames at the paced rate.
 
+## Release
+
+- Personal project, MIT licensed, unsigned (no paid certificate), published from `maxpaulus43/disker` on GitHub. No installer: the release is a zip of `disker.exe`, `disker.pdb`, `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+- To release: bump `version` in `Cargo.toml`, commit, tag `v<version>` and push the tag. `.github/workflows/build.yml` builds on every push and publishes a GitHub release for a tag; it fails if the tag and the version differ.
+- **Icon**: drawn by `ui/logo.rs`, the same code as the logo on the start screen. After changing it, render the `icon` scene at 16, 20, 24, 32, 40, 48, 64, 128 and 256 px (`--scene icon --theme dark --size NxN --scale 1`) into `target/icon/`, then `node scripts/make-icon.js target/icon assets/disker.ico`. `build.rs` embeds it as resource 1 with the version info and manifest.
+- **Single instance**: `rune::single_instance` in `main`; a second launch brings the first window forward. Runs with tooling flags or `DISKER_SYNC` skip it. The fast-scan relaunch releases the name first and takes it back if UAC is declined.
+- **Crash log**: a panic on any thread appends the version, message, location and backtrace to `%LOCALAPPDATA%Diskercrash.log`, shows where it is, and exits. `DISKER_SYNC=1 disker --crash-test` exercises it without the message box.
+- **Update check**: one request per launch to the GitHub releases API through the system `curl.exe`; a newer tag shows a banner on the start screen with a Download button that opens the release page. Nothing is downloaded or installed. `disker --update-check [owner/repo]` prints the result.
+
 ## Status
 
 - Verified by screenshot and on disk: start, scanning, map, drill in/out, hover, smaller objects, all four staging routes, collector panel, countdown, Recycle Bin delete, permanent delete, per-item failure report, in-place map update, both themes, the async scan path (`--realtime`), and a real 1.3M-file scan.
-- **Not yet verified: the MFT scanner and the UAC relaunch.** They need an elevated process, which could not be started unattended. `scan::run` discards an MFT result whose total is implausible against the volume's used space and falls back to the walk. Verify with an elevated `disker --scan-report C:\ --mft` against the unelevated walk.
-- Not verified headlessly because they call native shell UI: Show in Explorer, Open, the folder picker, dropping a folder from Explorer.
+- Checked by hand by the owner in a real window: the MFT scanner, the UAC relaunch, Show in Explorer, Open, the folder picker and dropping a folder. `scan::run` still discards an MFT result whose total is implausible against the volume's used space and falls back to the walk.
 - After a folder delete fails partway, that folder is rescanned automatically; the notice counts only fully deleted items as freed.
 
 ## Milestones

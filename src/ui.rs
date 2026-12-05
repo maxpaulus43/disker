@@ -5,6 +5,7 @@ use crate::{format, scan};
 use rune::{Color, Cx, El, Key, KeyEvent, Tx, col, el, row, text};
 
 mod collector;
+pub mod logo;
 mod map;
 mod sidebar;
 mod start;
@@ -140,6 +141,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let frame = Frame { look: Look::new(cx.system_dark()), width, height };
     let body = match s.screen {
         Screen::Start => start::start(s, &frame),
+        Screen::Icon => return logo::logo(width.min(height)),
         Screen::Scanning => start::scanning(s, &frame),
         Screen::Map => map::screen(s, &frame),
     };

@@ -21,6 +21,7 @@ const DRAG_THRESHOLD: f32 = 5.0;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     Start,
+    Icon,
     Scanning,
     Map,
 }
@@ -113,6 +114,8 @@ pub struct State {
     pub drag: Option<DragState>,
     pub flights: Vec<Flight>,
     pub notice: Option<(String, Anim)>,
+    pub update: Option<String>,
+    pub update_check: Option<std::sync::mpsc::Receiver<String>>,
     pub now: f64,
     pub window: (f32, f32),
     pub map_offset: [f32; 2],
@@ -151,6 +154,8 @@ impl State {
             drag: None,
             flights: Vec::new(),
             notice: None,
+            update: None,
+            update_check: None,
             now: 0.0,
             window: (1200.0, 800.0),
             map_offset: [0.0, TOP_BAR],
@@ -195,9 +200,15 @@ impl State {
     pub fn fast_scan(&mut self, root: &str) {
         if self.elevated {
             self.begin_scan(PathBuf::from(root), Engine::Mft);
-        } else if win::relaunch_elevated(&format!("--fast-scan {root}")) {
+        } else if {
+            rune::release_instance();
+            win::relaunch_elevated(&format!("--fast-scan {root}"))
+        } {
             std::process::exit(0);
         } else {
+            if crate::plain_launch() {
+                rune::single_instance(crate::INSTANCE);
+            }
             self.notify("Administrator access was declined, so the standard scan is running instead.");
             self.begin_scan(PathBuf::from(root), Engine::Walk);
         }
@@ -422,6 +433,10 @@ impl State {
         let mut active = false;
         if let Some((path, engine)) = self.pending_scan.take() {
             self.begin_scan(path, engine);
+        }
+        if let Some(version) = self.update_check.as_ref().and_then(|found| found.try_recv().ok()) {
+            self.update = Some(version);
+            self.update_check = None;
         }
         if let Some(job) = &self.job {
             match job.result.try_recv() {

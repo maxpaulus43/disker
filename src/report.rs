@@ -6,6 +6,13 @@ use std::time::Instant;
 
 pub fn handled() -> bool {
     let arguments: Vec<String> = std::env::args().collect();
+    if arguments.iter().any(|a| a == "--crash-test") {
+        panic!("crash test requested from the command line");
+    }
+    if let Some(at) = arguments.iter().position(|a| a == "--update-check") {
+        println!("{}", crate::update::report(arguments.get(at + 1)));
+        return true;
+    }
     let Some(at) = arguments.iter().position(|a| a == "--scan-report") else { return false };
     let Some(path) = arguments.get(at + 1) else { return true };
     let engine = if arguments.iter().any(|a| a == "--mft") { Engine::Mft } else { Engine::Walk };

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod crash;
 mod drives;
 mod fixture;
 mod format;
@@ -11,12 +12,22 @@ mod scenes;
 mod state;
 mod sunburst;
 mod ui;
+mod update;
 mod win;
 
 use rune::{AppSpec, Tx, Waker};
 use state::State;
 
+pub const INSTANCE: &str = "io.github.maxpaulus43.disker";
+
+pub fn plain_launch() -> bool {
+    std::env::var_os("DISKER_SYNC").is_none() && !std::env::args().skip(1).any(|argument| argument.starts_with("--") && argument != "--fast-scan")
+}
+
 fn setup(s: &mut State, waker: Waker) {
+    if plain_launch() {
+        s.update_check = Some(update::start(Some(waker.clone())));
+    }
     s.waker = Some(waker);
 }
 
@@ -29,9 +40,14 @@ fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
 }
 
 fn main() {
+    crash::install(std::env::var_os("DISKER_SYNC").is_none());
     if report::handled() {
         return;
     }
+    if plain_launch() && !rune::single_instance(INSTANCE) {
+        return;
+    }
+    rune::set_app_icon_resource(1);
     rune::run(AppSpec::<State> {
         min_size: Some((960.0, 620.0)),
         scenes: scenes::ALL,

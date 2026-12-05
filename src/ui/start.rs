@@ -67,12 +67,33 @@ fn drive_row(s: &State, frame: &Frame, index: usize, drive: &Drive) -> El {
         .child(actions)
 }
 
+fn update_banner(frame: &Frame, version: &str) -> El {
+    let look = &frame.look;
+    row().key("update")
+        .w_full()
+        .padding(16.0)
+        .gap(16.0)
+        .items_center()
+        .radius(14.0)
+        .fill(look.raised)
+        .border(1.0, look.accent)
+        .child(col().gap(4.0).grow(1.0).child(text(format!("Disker {version} is available")).font(look::STRONG).color(look.text)).child(
+            text(format!("You are running {}.", env!("CARGO_PKG_VERSION"))).font(look::SMALL).color(look.dim),
+        ))
+        .child(primary_button(frame, "Download").key("update/download").on_press_tx(|_: &mut State, tx| {
+            let _ = tx.open_url(&crate::update::download_page());
+        }))
+}
+
 pub fn start(s: &State, frame: &Frame) -> El {
     let look = &frame.look;
     let mut list = col().gap(12.0).w(720.0f32.min(frame.width - 48.0));
     list = list
-        .child(text("Disker").font(look::HEADLINE).color(look.text))
+        .child(row().gap(14.0).items_center().child(super::logo::logo(44.0)).child(text("Disker").font(look::HEADLINE).color(look.text)))
         .child(text("See what is filling your disks, then clear it out in one go.").font(look::BODY).color(look.dim).mb(12.0));
+    if let Some(version) = &s.update {
+        list = list.child(update_banner(frame, version));
+    }
     for (index, drive) in s.drives.iter().enumerate() {
         list = list.child(drive_row(s, frame, index, drive));
     }
@@ -96,7 +117,8 @@ pub fn start(s: &State, frame: &Frame) -> El {
                 }
             });
         }));
-    col().key("start").w_full().h_full().center().child(list.child(folder))
+    let version = text(format!("Version {}", env!("CARGO_PKG_VERSION"))).font(look::TINY).color(look.faint).mt(8.0);
+    col().key("start").w_full().h_full().center().child(list.child(folder).child(version))
 }
 
 fn spinner(frame: &Frame, now: f64) -> El {
