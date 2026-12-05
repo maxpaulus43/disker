@@ -348,6 +348,7 @@ impl State {
     fn finish_delete(&mut self, outcome: Vec<(u32, Result<(), String>)>) {
         let before = std::mem::take(&mut self.petals);
         let mut failures = Vec::new();
+        let mut stale = None;
         let mut freed = 0u64;
         for (id, result) in outcome {
             match result {
@@ -355,7 +356,10 @@ impl State {
                     freed += self.tree.node(id).size;
                     self.tree.remove(id);
                 }
-                Err(reason) => failures.push(format!("{}: {reason}", self.tree.node(id).name)),
+                Err(reason) => {
+                    failures.push(format!("{}: {reason}", self.tree.node(id).name));
+                    stale = stale.or(self.tree.is_container(id).then_some(id));
+                }
             }
         }
         self.staged.clear();
@@ -373,6 +377,9 @@ impl State {
         match failures.len() {
             0 => self.notify(format!("{} {destination}.", format::bytes(freed))),
             n => self.notify(format!("{} {destination}. {n} could not be deleted — {}", format::bytes(freed), failures.join("; "))),
+        }
+        if let Some(folder) = stale {
+            self.rescan(folder);
         }
     }
 
@@ -405,7 +412,9 @@ impl State {
         self.expanded_group = None;
         self.settle();
         self.morph = Some(Morph { from: before, anim: Anim::new(MORPH_SECONDS) });
-        self.notify(format!("{} rescanned.", self.tree.node(node).name));
+        if self.notice.is_none() {
+            self.notify(format!("{} rescanned.", self.tree.node(node).name));
+        }
     }
 
     pub fn poll(&mut self, now: f64) -> bool {

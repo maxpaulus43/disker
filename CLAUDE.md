@@ -89,6 +89,21 @@ target/debug/disker --script scripts/<flow>.json --frames 24 --every 3 --strip s
 - The MFT path is checked by scanning a real drive elevated and comparing totals with the directory walk and with the drive's reported used space.
 - Write screenshots under `target/`, never into the source tree.
 
+### How the checks are run in practice
+
+- `DISKER_SYNC=1` makes scans and deletes run inline, so a headless run on the virtual clock sees their results. A folder path as a positional argument scans it at launch: `DISKER_SYNC=1 target/debug/disker <folder> --script scripts/delete-flow.json --snap out.png --at 8`.
+- Sidebar rows are keyed `row/<id>` with `row/<id>/stage` for the stage button; ids are stable for an unchanged folder. Get them from `--tree` before writing a script. Each run of a delete script really deletes, so run it once per sandbox state.
+- `disker --scan-report <path> [--mft] [--report-out file]` prints engine, time, totals and the largest children without opening a window.
+- Scenes: `start`, `scanning`, `map`, `reveal`, `drilled`, `zoom`, `zoom-out`, `hover`, `smaller`, `staged`, `collector`, `flight`, `countdown`, `deleted`, `menu`, `protected`.
+- Rune `Color` is linear-light; hex values must be sRGB-decoded (see `look.rs`).
+
+## Status
+
+- Verified by screenshot and on disk: start, scanning, map, drill in/out, hover, smaller objects, all four staging routes, collector panel, countdown, Recycle Bin delete, permanent delete, per-item failure report, in-place map update, both themes, the async scan path (`--realtime`), and a real 1.3M-file scan.
+- **Not yet verified: the MFT scanner and the UAC relaunch.** They need an elevated process, which could not be started unattended. `scan::run` discards an MFT result whose total is implausible against the volume's used space and falls back to the walk. Verify with an elevated `disker --scan-report C:\ --mft` against the unelevated walk.
+- Not verified headlessly because they call native shell UI: Show in Explorer, Open, the folder picker, dropping a folder from Explorer.
+- After a folder delete fails partway, that folder is rescanned automatically; the notice counts only fully deleted items as freed.
+
 ## Milestones
 
 1. Project skeleton on pinned Rune; window with theme following the system; headless snap working.

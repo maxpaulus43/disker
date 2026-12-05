@@ -176,7 +176,9 @@ fn assemble(root: &Path, listings: Vec<Listing>) -> Tree {
         for (name, size) in &listing.files {
             tree.add(node, name, Kind::File, *size);
         }
-        for child in by_parent.remove(&listing.id).unwrap_or_default() {
+        let mut folders = by_parent.remove(&listing.id).unwrap_or_default();
+        folders.sort_by(|a, b| a.name.cmp(&b.name));
+        for child in folders {
             let kind = if child.restricted { Kind::Restricted } else { Kind::Dir };
             let id = tree.add(node, &child.name, kind, 0);
             stack.push((child, id));

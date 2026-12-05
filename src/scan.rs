@@ -47,16 +47,33 @@ pub struct Job {
     pub result: Receiver<Result<Tree, String>>,
 }
 
+fn plausible(tree: &Tree, root: &str) -> bool {
+    let Some(volume) = crate::drives::volume(root) else { return false };
+    let used = volume.total.saturating_sub(volume.free);
+    let measured = tree.node(0).size;
+    measured <= used + used / 50 && measured >= used / 2
+}
+
 pub fn run(path: &PathBuf, engine: Engine, progress: &Arc<Progress>) -> Result<Tree, String> {
     let drive = crate::drives::root_of(path);
-    let mut tree = match (engine, &drive) {
-        (Engine::Mft, Some(root)) => mft::scan(root, progress).or_else(|_| walk::scan(path, progress))?,
-        _ => walk::scan(path, progress)?,
+    let fast = match (engine, &drive) {
+        (Engine::Mft, Some(root)) => mft::scan(root, progress).ok().and_then(|mut tree| {
+            tree.finalize();
+            plausible(&tree, root).then_some(tree)
+        }),
+        _ => None,
+    };
+    let mut tree = match fast {
+        Some(tree) => tree,
+        None => {
+            let mut tree = walk::scan(path, progress)?;
+            tree.finalize();
+            tree
+        }
     };
     if progress.cancelled() {
         return Err("Scan cancelled".to_string());
     }
-    tree.finalize();
     if let Some(root) = drive {
         tree.volume = crate::drives::volume(&root);
         tree.add_hidden_space();
