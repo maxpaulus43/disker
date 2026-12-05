@@ -1,0 +1,101 @@
+# Disker
+
+A disk-space visualizer for Windows in the spirit of DaisyDisk: scan a drive or folder, see what takes the space on a sunburst map, stage files and folders for deletion, then delete the staged set in one batch.
+
+Written in Rust on the [Rune](https://github.com/anomalyco/rune) UI framework. The concept and layout follow DaisyDisk; the palette, artwork and styling are our own.
+
+## Hard rules
+
+- **No comments in the code.** No `//`, `/* */`, or doc comments. Names and structure must carry the meaning.
+- **No unit tests.** No `#[test]`, no `tests/` folder, no `cargo test` as verification.
+- **Verify by rendering.** Every change is checked by rendering the app headlessly to PNG and looking at the result (see Verification). Work is not done until the screenshots show it functioning and looking right.
+- Commit on `master` after each milestone has been verified with screenshots.
+
+## Toolchain
+
+- Rust stable, `x86_64-pc-windows-msvc` (rustup, installed via winget), with VS 2022 C++ Build Tools.
+- `cargo` lives in `%USERPROFILE%\.cargo\bin`; add it to `PATH` in shells that predate the install.
+- Rune is pre-release. Pin one rev of its `dev` branch for the `rune` dependency and for every entry in the workspace `[patch.crates-io]` block (copy the current list from Rune's root `Cargo.toml` at that rev). Starting rev: `31ee2a129bfd5110c0d70294b9dc602f3b506458`.
+- Start from Rune's `examples/hello`, `examples/shapes` (canvas, `Shape`, `Path`), `examples/drop-files`, `examples/matched`, and `crates/rune/README.md`. Use `rune-kit` for standard controls.
+
+## Product decisions
+
+### Screens
+
+1. **Start**: list of drives, each with name, capacity, a used/free bar and a Scan button; plus "Scan folder…" (picker) and dropping a folder onto the window.
+2. **Scanning**: progress for the running scan (items counted, bytes found, current path), cancellable.
+3. **Map**: sunburst on the left, sidebar list on the right, breadcrumb path on top, collector tray at the bottom.
+
+Nothing is persisted between launches. Every launch starts at the drive list and every scan is fresh.
+
+### Sunburst map
+
+- Centre is the current folder; each ring outward is one level deeper. Petal angle is proportional to size; siblings are sorted by size.
+- Folders are coloured: one hue per top-level child, shading with depth. Files are grey.
+- Items too thin to draw are merged into one translucent "smaller objects" petal, which expands into a full list in the sidebar.
+- Hovering a petal highlights it and shows its contents and size in the sidebar. Clicking a folder petal drills in; clicking the centre goes up one level. The breadcrumb jumps to any ancestor.
+- The drive's free space and a "hidden space" item (used space the scan could not attribute: restricted folders, system-reserved areas) are shown for whole-drive scans.
+
+### Sizes
+
+- Sizes are **size on disk** (allocated bytes): what deleting the item would free. Compressed, sparse and cloud-placeholder files count for what they occupy.
+- Hard-linked files are counted once. Junctions and symlinks are not followed.
+
+### Scanning
+
+- **Whole NTFS drives**: read the Master File Table directly (needs administrator). The app starts unelevated and **elevates on demand**: choosing the fast scan relaunches elevated through a UAC prompt; declining falls back to the directory walk.
+- **Folders, non-NTFS drives, and the fallback**: a multi-threaded directory walk with normal Windows file APIs. Unreadable folders appear as restricted.
+- Both engines produce the same tree model. Scanning runs off the UI thread; no file I/O in the frame loop.
+- Rescan the current folder or the whole root without restarting.
+
+### Staging and deleting
+
+- Staging never touches the disk. Ways to stage or unstage an item:
+  - drag a petal or sidebar row onto the collector
+  - right-click menu ("Stage for deletion")
+  - `Delete` key on the hovered or selected item
+  - a button on each sidebar row, shown on hover
+- The collector shows the staged count and total size, and expands to a list where items can be removed individually. Staged items are marked on the map and in the sidebar.
+- Staging an item that contains or is contained by an already staged item keeps only the outermost one.
+- Drive roots, the Windows directory, Program Files, and the user profile root cannot be staged (our safety default, not a user decision yet).
+- **Delete** starts a 5-second countdown with Cancel; no modal dialog. This applies to both modes.
+- Deleted items go to the **Recycle Bin by default**; a toggle switches to permanent deletion.
+- After a delete the map updates in place: removed items disappear and ancestor sizes shrink. Failures (locked, access denied) are reported per item and those items stay in the tree.
+
+### Other actions
+
+- Show in Explorer and Open, from the context menu.
+
+### Appearance and motion
+
+- Light and dark variants that **follow the Windows theme**.
+- Animated: drill-in and drill-out of the sunburst, hover highlight, petals arriving during and after a scan, items flying into the collector, the delete countdown, and the map closing up after a delete. Use Rune springs and matched transitions; reference DaisyDisk's product videos for feel.
+
+## Verification
+
+Debug builds include Rune's headless CLI, which uses the real renderer on a virtual clock:
+
+```sh
+target/debug/disker --list-scenes
+target/debug/disker --snap out.png --scene <name> [--theme dark] [--at 0.4] [--settle] [--size 1200x800]
+target/debug/disker --tree tree.json --settle
+target/debug/disker --script scripts/<flow>.json --frames 24 --every 3 --strip strip.png
+```
+
+- Register scenes (`AppSpec::scenes`) for every screen and state: start, scanning, map at root, map drilled in, hover, smaller-objects expanded, collector with items, countdown, post-delete, restricted/hidden space, each in light and dark.
+- Scenes are backed by a built-in synthetic tree so screenshots are deterministic and need no disk access.
+- Animations are checked with `--strip` frame strips driven by `--script` input (hover, click, drag to collector, delete).
+- Real behaviour is checked end to end against a throwaway directory tree created in a temp folder: scan it, compare totals with the known sizes, stage items, delete, and confirm on disk that exactly the staged items are gone. Never run delete verification against real user data.
+- The MFT path is checked by scanning a real drive elevated and comparing totals with the directory walk and with the drive's reported used space.
+- Write screenshots under `target/`, never into the source tree.
+
+## Milestones
+
+1. Project skeleton on pinned Rune; window with theme following the system; headless snap working.
+2. Tree model and directory-walk scanner; start and scanning screens.
+3. Sunburst map with sidebar, breadcrumb, hover, drill in and out, smaller objects.
+4. Staging through all four routes; collector tray.
+5. Batch delete with countdown, Recycle Bin and permanent modes, in-place map update.
+6. Show in Explorer, Open, rescan, free and hidden space.
+7. NTFS MFT scanner with on-demand elevation.
+8. Motion pass and visual polish in both themes.

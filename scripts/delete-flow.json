@@ -1,0 +1,7 @@
+{"events": [
+  {"t": 0.20, "type": "move", "key": "row/3"},
+  {"t": 0.40, "type": "tap", "key": "row/3/stage"},
+  {"t": 0.70, "type": "move", "key": "row/1"},
+  {"t": 0.90, "type": "key", "name": "Delete"},
+  {"t": 1.60, "type": "tap", "key": "collector/delete"}
+]}

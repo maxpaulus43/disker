@@ -1,0 +1,4 @@
+{"events": [
+  {"t": 0.10, "type": "move", "x": 330, "y": 470},
+  {"t": 0.30, "type": "key", "name": "Delete"}
+]}

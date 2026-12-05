@@ -1,0 +1,6 @@
+{"events": [
+  {"t": 0.10, "type": "move", "x": 330, "y": 470},
+  {"t": 0.20, "type": "secondary-click", "x": 330, "y": 470},
+  {"t": 0.60, "type": "tap", "key": "menu/stage"},
+  {"t": 1.40, "type": "tap", "key": "collector/summary"}
+]}

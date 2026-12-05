@@ -1,0 +1,28 @@
+[package]
+name = "disker"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458", features = ["native-file-dialog"] }
+
+[dependencies.windows-sys]
+version = "0.61"
+features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_Shell", "Win32_Security", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation", "Win32_System_Environment"]
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70294b9dc602f3b506458" }
