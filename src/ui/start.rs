@@ -13,7 +13,8 @@ use std::sync::atomic::Ordering;
 fn drive_row(s: &State, frame: &Frame, index: usize, drive: &Drive) -> El {
     let look = &frame.look;
     let fraction = if drive.total == 0 { 0.0 } else { drive.used() as f32 / drive.total as f32 };
-    let letter = drive.root.trim_end_matches('\\').to_string();
+    let badge_text = drive.badge();
+    let title_text = drive.title();
     let bar_width = 300.0;
     let bar = el()
         .w(bar_width)
@@ -21,12 +22,12 @@ fn drive_row(s: &State, frame: &Frame, index: usize, drive: &Drive) -> El {
         .radius(4.0)
         .fill(look.raised)
         .child(el().w(bar_width * fraction).h(8.0).radius(4.0).fill(look.usage(fraction)));
-    let badge = el().size(44.0, 44.0).radius(12.0).center().fill(look.raised).child(text(letter.clone()).font(look::TITLE).color(look.accent));
+    let badge = el().size(44.0, 44.0).radius(12.0).center().fill(look.raised).child(text(badge_text).font(look::TITLE).color(look.accent));
     let details = col()
         .gap(6.0)
         .grow(1.0)
         .child(
-            row().gap(8.0).items_center().child(text(format!("{} ({letter})", drive.label)).font(look::STRONG).color(look.text)).child(
+            row().gap(8.0).items_center().child(text(title_text).font(look::STRONG).color(look.text)).child(
                 text(drive.filesystem.clone()).font(look::TINY).color(look.faint),
             ),
         )
@@ -38,9 +39,9 @@ fn drive_row(s: &State, frame: &Frame, index: usize, drive: &Drive) -> El {
         );
     let root = drive.root.clone();
     let fast_root = drive.root.clone();
-    let direct = s.elevated && drive.is_ntfs();
+    let direct = s.elevated && drive.supports_fast_scan();
     let mut actions = row().gap(8.0).items_center();
-    if drive.is_ntfs() && !s.elevated {
+    if drive.supports_fast_scan() && !s.elevated {
         actions = actions.child(
             quiet_button(frame, "Fast scan (admin)").key(format!("drive/{index}/fast")).on_press_tx(move |s: &mut State, tx| {
                 s.fast_scan(&fast_root);
@@ -85,6 +86,24 @@ fn update_banner(frame: &Frame, version: &str) -> El {
         }))
 }
 
+fn permission_banner(frame: &Frame) -> El {
+    let look = &frame.look;
+    row().key("permission")
+        .w_full()
+        .padding(16.0)
+        .gap(16.0)
+        .items_center()
+        .radius(14.0)
+        .fill(look.raised)
+        .border(1.0, look.border)
+        .child(col().gap(4.0).grow(1.0).child(text("Full Disk Access is off").font(look::STRONG).color(look.text)).child(
+            text("Grant access in System Settings to scan protected folders.").font(look::SMALL).color(look.dim),
+        ))
+        .child(quiet_button(frame, "Open Settings").key("permission/settings").on_press(|_: &mut State| {
+            crate::platform::open_disk_permission_settings();
+        }))
+}
+
 pub fn start(s: &State, frame: &Frame) -> El {
     let look = &frame.look;
     let mut list = col().gap(12.0).w(720.0f32.min(frame.width - 48.0));
@@ -93,6 +112,9 @@ pub fn start(s: &State, frame: &Frame) -> El {
         .child(text("See what is filling your disks, then clear it out in one go.").font(look::BODY).color(look.dim).mb(12.0));
     if let Some(version) = &s.update {
         list = list.child(update_banner(frame, version));
+    }
+    if s.needs_disk_permission {
+        list = list.child(permission_banner(frame));
     }
     for (index, drive) in s.drives.iter().enumerate() {
         list = list.child(drive_row(s, frame, index, drive));

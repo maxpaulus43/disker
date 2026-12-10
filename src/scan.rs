@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 
+#[cfg(windows)]
 pub mod mft;
 pub mod walk;
 
@@ -57,7 +58,7 @@ fn plausible(tree: &Tree, root: &str) -> bool {
 pub fn run(path: &PathBuf, engine: Engine, progress: &Arc<Progress>) -> Result<Tree, String> {
     let drive = crate::drives::root_of(path);
     let fast = match (engine, &drive) {
-        (Engine::Mft, Some(root)) => mft::scan(root, progress).ok().and_then(|mut tree| {
+        (Engine::Mft, Some(root)) => crate::platform::fast_scan(root, progress).ok().and_then(|mut tree| {
             tree.finalize();
             plausible(&tree, root).then_some(tree)
         }),

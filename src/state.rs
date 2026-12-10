@@ -2,7 +2,7 @@ use crate::drives::{self, Drive};
 use crate::model::{Kind, NONE, Tree};
 use crate::scan::{self, Engine, Job};
 use crate::sunburst::{self, Hit, Layout, Petal, Target};
-use crate::{format, win};
+use crate::{format, platform};
 use rune::Waker;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
@@ -91,6 +91,7 @@ pub struct State {
     pub screen: Screen,
     pub drives: Vec<Drive>,
     pub elevated: bool,
+    pub needs_disk_permission: bool,
     pub sync: bool,
     pub pending_scan: Option<(PathBuf, Engine)>,
     pub job: Option<Job>,
@@ -130,7 +131,8 @@ impl State {
         let mut state = State {
             screen: Screen::Start,
             drives: drives::list(),
-            elevated: win::is_elevated(),
+            elevated: platform::is_elevated(),
+            needs_disk_permission: platform::needs_disk_permission(),
             sync: std::env::var_os("DISKER_SYNC").is_some(),
             pending_scan: fast.or(positional),
             job: None,
@@ -202,7 +204,7 @@ impl State {
             self.begin_scan(PathBuf::from(root), Engine::Mft);
         } else if {
             rune::release_instance();
-            win::relaunch_elevated(&format!("--fast-scan {root}"))
+            platform::relaunch_elevated(&format!("--fast-scan {root}"))
         } {
             std::process::exit(0);
         } else {
@@ -239,6 +241,9 @@ impl State {
     pub fn go_home(&mut self) {
         self.screen = Screen::Start;
         self.drives = if self.sync { self.drives.clone() } else { drives::list() };
+        if !self.sync {
+            self.needs_disk_permission = platform::needs_disk_permission();
+        }
         self.menu = None;
         self.countdown = None;
     }
@@ -315,7 +320,7 @@ impl State {
             self.notify("Hidden space cannot be deleted from here.");
             return;
         }
-        if node == 0 || win::is_protected(&self.tree.path(node)) {
+        if node == 0 || platform::is_protected(&self.tree.path(node)) {
             self.notify(format!("{} is protected and cannot be staged.", entry.name));
             return;
         }
@@ -338,7 +343,7 @@ impl State {
         let jobs: Vec<(u32, PathBuf)> = self.staged.iter().map(|&id| (id, self.tree.path(id))).collect();
         let permanent = self.permanent;
         let work = move || -> Vec<(u32, Result<(), String>)> {
-            jobs.into_iter().map(|(id, path)| (id, if permanent { win::erase(&path) } else { win::recycle(&path) })).collect()
+            jobs.into_iter().map(|(id, path)| (id, if permanent { platform::erase(&path) } else { platform::recycle(&path) })).collect()
         };
         if self.sync {
             let outcome = work();
@@ -384,7 +389,7 @@ impl State {
         self.expanded_group = None;
         self.settle();
         self.morph = Some(Morph { from: before, anim: Anim::new(MORPH_SECONDS) });
-        let destination = if self.permanent { "permanently deleted" } else { "moved to the Recycle Bin" };
+        let destination = if self.permanent { "permanently deleted".to_string() } else { format!("moved to {}", platform::TRASH_PHRASE) };
         match failures.len() {
             0 => self.notify(format!("{} {destination}.", format::bytes(freed))),
             n => self.notify(format!("{} {destination}. {n} could not be deleted — {}", format::bytes(freed), failures.join("; "))),

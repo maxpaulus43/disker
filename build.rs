@@ -1,3 +1,4 @@
+#[cfg(windows)]
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="maxpaulus43.Disker" version="1.0.0.0"/>
@@ -22,6 +23,7 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 </assembly>
 "#;
 
+#[cfg(windows)]
 fn main() {
     println!("cargo:rerun-if-changed=assets/disker.ico");
     println!("cargo:rerun-if-changed=build.rs");
@@ -33,3 +35,6 @@ fn main() {
     resource.set_manifest(MANIFEST);
     resource.compile().expect("the icon and version resource must compile");
 }
+
+#[cfg(not(windows))]
+fn main() {}

@@ -5,6 +5,7 @@ use crate::sunburst::Target;
 fn base(s: &mut State) {
     s.drives = fixture::drives();
     s.elevated = false;
+    s.needs_disk_permission = false;
     s.sync = true;
     s.pending_scan = None;
     s.update = None;
@@ -110,7 +111,7 @@ fn deleted(s: &mut State) {
     }
     s.petals = crate::sunburst::layout(&s.tree, 0, None).petals;
     s.morph = Some(crate::state::Morph { from: before, anim: Anim::new(0.6) });
-    s.notify(format!("{} moved to the Recycle Bin.", crate::format::bytes(freed)));
+    s.notify(format!("{} moved to {}.", crate::format::bytes(freed), crate::platform::TRASH_PHRASE));
 }
 
 fn menu(s: &mut State) {

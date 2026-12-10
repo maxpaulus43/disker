@@ -28,7 +28,7 @@ fn mode_switch(s: &State, frame: &Frame) -> El {
         .radius(9.0)
         .fill(look.raised)
         .border(1.0, look.border)
-        .child(option("Recycle Bin", "recycle", !s.permanent, false))
+        .child(option(crate::platform::TRASH_NAME, "recycle", !s.permanent, false))
         .child(option("Permanent", "permanent", s.permanent, true))
 }
 
@@ -69,7 +69,7 @@ fn summary(s: &State, frame: &Frame) -> El {
 fn counting(s: &State, frame: &Frame, progress: f32) -> El {
     let look = &frame.look;
     let remaining = (COUNTDOWN_SECONDS as f32 * (1.0 - progress)).ceil().max(1.0) as u32;
-    let destination = if s.permanent { "Deleting permanently" } else { "Moving to the Recycle Bin" };
+    let destination = if s.permanent { "Deleting permanently".to_string() } else { format!("Moving to {}", crate::platform::TRASH_PHRASE) };
     let label = format!("{destination} in {remaining}…   {}  ·  {}", format::items(s.staged.len() as u64), format::bytes(s.staged_bytes()));
     row().key("collector/countdown")
         .w_full()

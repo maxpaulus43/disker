@@ -6,6 +6,7 @@ mod fixture;
 mod format;
 mod look;
 mod model;
+mod platform;
 mod report;
 mod scan;
 mod scenes;
@@ -13,7 +14,6 @@ mod state;
 mod sunburst;
 mod ui;
 mod update;
-mod win;
 
 use rune::{AppSpec, Tx, Waker};
 use state::State;
@@ -47,7 +47,7 @@ fn main() {
     if plain_launch() && !rune::single_instance(INSTANCE) {
         return;
     }
-    rune::set_app_icon_resource(1);
+    platform::configure_app_icon();
     rune::run(AppSpec::<State> {
         min_size: Some((960.0, 620.0)),
         scenes: scenes::ALL,

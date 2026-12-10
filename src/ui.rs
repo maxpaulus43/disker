@@ -110,9 +110,10 @@ fn menu(s: &State, frame: &Frame) -> Vec<El> {
     if s.tree.is_container(node) && node != s.root {
         items = items.child(menu_item(frame, "drill", "Open in map", look.text, |s, node, _| s.drill(node)));
     }
-    items = items.child(menu_item(frame, "reveal", "Show in Explorer", look.text, |s, node, tx| {
+    let reveal_label = format!("Show in {}", crate::platform::FILE_MANAGER);
+    items = items.child(menu_item(frame, "reveal", &reveal_label, look.text, |s, node, tx| {
         if tx.reveal_path(s.tree.path(node)).is_err() {
-            s.notify("Explorer could not show that item.");
+            s.notify(format!("{} could not show that item.", crate::platform::FILE_MANAGER));
         }
     }));
     items = items.child(menu_item(frame, "open", "Open", look.text, |s, node, tx| {

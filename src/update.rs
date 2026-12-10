@@ -1,27 +1,15 @@
+use crate::platform;
 use rune::Waker;
-use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 
 pub const REPOSITORY: &str = "maxpaulus43/disker";
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub fn download_page() -> String {
     format!("https://github.com/{REPOSITORY}/releases/latest")
 }
 
 fn fetch(repository: &str) -> Option<String> {
-    let curl = PathBuf::from(std::env::var_os("SystemRoot")?).join("System32").join("curl.exe");
-    let output = Command::new(curl)
-        .args(["--silent", "--max-time", "8", "--header", "User-Agent: disker-update-check", "--header", "Accept: application/vnd.github+json"])
-        .arg(format!("https://api.github.com/repos/{repository}/releases/latest"))
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .ok()?;
-    String::from_utf8(output.stdout).ok()
+    platform::fetch_url(&format!("https://api.github.com/repos/{repository}/releases/latest"))
 }
 
 fn tag(body: &str) -> Option<String> {

@@ -1,19 +1,12 @@
 use super::Progress;
 use crate::model::{Kind, Tree};
-use crate::win::extended;
+use crate::platform::{self, WalkScope};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
-use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_BOTH_DIR_INFO, FILE_LIST_DIRECTORY,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, GetFileInformationByHandleEx,
-    OPEN_EXISTING,
-};
 
 const SHARDS: usize = 32;
-const BUFFER_WORDS: usize = 16 * 1024;
 
 struct Task {
     id: u32,
@@ -28,15 +21,8 @@ struct Listing {
     restricted: bool,
 }
 
-struct Entry {
-    name: String,
-    directory: bool,
-    reparse: bool,
-    allocated: u64,
-    file_id: u64,
-}
-
 struct Shared {
+    scope: WalkScope,
     queue: Mutex<Vec<(Task, u32, Box<str>)>>,
     wake: Condvar,
     pending: AtomicUsize,
@@ -44,57 +30,6 @@ struct Shared {
     next_id: AtomicU32,
     seen: Vec<Mutex<HashSet<u64>>>,
     progress: Arc<Progress>,
-}
-
-fn read_entries(path: &Path) -> Option<Vec<Entry>> {
-    let wide = extended(path);
-    let handle = unsafe {
-        CreateFileW(
-            wide.as_ptr(),
-            FILE_LIST_DIRECTORY,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            std::ptr::null(),
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS,
-            std::ptr::null_mut(),
-        )
-    };
-    if handle == INVALID_HANDLE_VALUE {
-        return None;
-    }
-    let mut buffer = vec![0u64; BUFFER_WORDS];
-    let mut entries = Vec::new();
-    let mut class = FileIdBothDirectoryRestartInfo;
-    loop {
-        let ok = unsafe { GetFileInformationByHandleEx(handle, class, buffer.as_mut_ptr().cast(), (buffer.len() * 8) as u32) };
-        if ok == 0 {
-            break;
-        }
-        class = FileIdBothDirectoryInfo;
-        let base = buffer.as_ptr().cast::<u8>();
-        let mut offset = 0usize;
-        loop {
-            let info = unsafe { &*base.add(offset).cast::<FILE_ID_BOTH_DIR_INFO>() };
-            let length = info.FileNameLength as usize / 2;
-            let name = unsafe { std::slice::from_raw_parts(info.FileName.as_ptr(), length) };
-            let dots = name == [46] || name == [46, 46];
-            if !dots {
-                entries.push(Entry {
-                    name: String::from_utf16_lossy(name),
-                    directory: info.FileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0,
-                    reparse: info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0,
-                    allocated: info.AllocationSize.max(0) as u64,
-                    file_id: info.FileId as u64,
-                });
-            }
-            if info.NextEntryOffset == 0 {
-                break;
-            }
-            offset += info.NextEntryOffset as usize;
-        }
-    }
-    unsafe { CloseHandle(handle) };
-    Some(entries)
 }
 
 fn first_sighting(shared: &Shared, file_id: u64) -> bool {
@@ -107,14 +42,14 @@ fn first_sighting(shared: &Shared, file_id: u64) -> bool {
 fn visit(shared: &Shared, task: Task, parent: u32, name: Box<str>) {
     shared.progress.visiting(&task.path.to_string_lossy());
     let mut listing = Listing { id: task.id, parent, name, files: Vec::new(), restricted: false };
-    match read_entries(&task.path) {
+    match platform::read_entries(&shared.scope, &task.path) {
         None => listing.restricted = true,
         Some(entries) => {
             let mut bytes = 0u64;
             let mut subfolders = Vec::new();
             for entry in entries {
                 if entry.directory {
-                    if !entry.reparse {
+                    if !entry.skip {
                         let id = shared.next_id.fetch_add(1, Ordering::Relaxed);
                         subfolders.push((Task { id, path: task.path.join(&entry.name) }, task.id, entry.name.into_boxed_str()));
                     }
@@ -188,10 +123,12 @@ fn assemble(root: &Path, listings: Vec<Listing>) -> Tree {
 }
 
 pub fn scan(root: &Path, progress: &Arc<Progress>) -> Result<Tree, String> {
-    if read_entries(root).is_none() {
+    let scope = platform::walk_scope(root);
+    if platform::read_entries(&scope, root).is_none() {
         return Err(format!("Cannot read {}", root.display()));
     }
     let shared = Shared {
+        scope,
         queue: Mutex::new(vec![(Task { id: 0, path: root.to_path_buf() }, 0, "".into())]),
         wake: Condvar::new(),
         pending: AtomicUsize::new(1),

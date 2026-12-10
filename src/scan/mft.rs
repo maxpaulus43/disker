@@ -1,6 +1,6 @@
 use super::Progress;
 use crate::model::{Kind, Tree};
-use crate::win::wide;
+use crate::platform::wide;
 use std::path::PathBuf;
 use std::sync::Arc;
 use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE, INVALID_HANDLE_VALUE};
