@@ -75,9 +75,49 @@ jobs:
           name: disker-${{ steps.version.outputs.value }}-macos-arm64
           path: disker-${{ steps.version.outputs.value }}-macos-arm64.zip
 
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install the link libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev
+
+      - name: Read the version
+        id: version
+        shell: bash
+        run: echo "value=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: test "${GITHUB_REF_NAME}" = "v${{ steps.version.outputs.value }}"
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        shell: bash
+        run: |
+          bash scripts/package-linux.sh target/release/disker dist
+          mv dist/PKGBUILD dist/disker-bin.PKGBUILD
+          mv dist/.SRCINFO dist/disker-bin.SRCINFO
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: disker-${{ steps.version.outputs.value }}-linux-x64
+          path: |
+            dist/disker-${{ steps.version.outputs.value }}-linux-x64.tar.gz
+            dist/disker-bin.PKGBUILD
+            dist/disker-bin.SRCINFO
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos]
+    needs: [windows, macos, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v7
@@ -89,4 +129,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" release-assets/*.zip --title "Disker ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" release-assets/*.zip release-assets/*.tar.gz release-assets/disker-bin.* --title "Disker ${GITHUB_REF_NAME#v}" --generate-notes

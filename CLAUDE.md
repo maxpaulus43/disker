@@ -103,10 +103,19 @@ target/debug/disker --script scripts/<flow>.json --frames 24 --every 3 --strip s
 
 - Personal project, MIT licensed, unsigned (no paid certificate), published from `maxpaulus43/disker` on GitHub. No installer: the release is a zip of `disker.exe`, `disker.pdb`, `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 - To release: bump `version` in `Cargo.toml`, commit, tag `v<version>` and push the tag. `.github/workflows/build.yml` builds on every push and publishes a GitHub release for a tag; it fails if the tag and the version differ.
-- **Icon**: drawn by `ui/logo.rs`, the same code as the logo on the start screen. After changing it, render the `icon` scene at 16, 20, 24, 32, 40, 48, 64, 128 and 256 px (`--scene icon --theme dark --size NxN --scale 1`) into `target/icon/`, then `node scripts/make-icon.js target/icon assets/disker.ico`. `build.rs` embeds it as resource 1 with the version info and manifest.
+- **Icon**: drawn by `ui/logo.rs`, the same code as the logo on the start screen. After changing it, render the `icon` scene at 16, 20, 24, 32, 40, 48, 64, 128 and 256 px (`--scene icon --theme dark --size NxN --scale 1`) into `target/icon/`, then `node scripts/make-icon.js target/icon assets/disker.ico`. Copy the 256 px render to `assets/linux/io.github.maxpaulus43.disker.png` for Linux. `build.rs` embeds it as resource 1 with the version info and manifest.
 - **Single instance**: `rune::single_instance` in `main`; a second launch brings the first window forward. Runs with tooling flags or `DISKER_SYNC` skip it. The fast-scan relaunch releases the name first and takes it back if UAC is declined.
 - **Crash log**: a panic on any thread appends the version, message, location and backtrace to `%LOCALAPPDATA%Diskercrash.log`, shows where it is, and exits. `DISKER_SYNC=1 disker --crash-test` exercises it without the message box.
 - **Update check**: one request per launch to the GitHub releases API through the system `curl.exe`; a newer tag shows a banner on the start screen with a Download button that opens the release page. Nothing is downloaded or installed. `disker --update-check [owner/repo]` prints the result.
+
+## Linux
+
+- `src/platform/linux.rs`. Drives are the outermost readable mount of each `/dev/*` block device in `/proc/self/mountinfo` (btrfs subvolume mounts collapse into one drive). The walk does not cross into other mounts. Sizes are `st_blocks × 512`; hard links count once; reflinked or snapshot-shared btrfs extents count once per file.
+- No fast scan, no elevation. Trash is the freedesktop Trash (`trash` crate). Protected: `/`, top-level system dirs, `/home`, `$HOME`, mount points.
+- Theme, Show in File Manager (`FileManager1.ShowItems`, else `xdg-open`), single instance (D-Bus) come from Rune. `configure_app_icon` sets the app id `io.github.maxpaulus43.disker`, matching the desktop entry.
+- Crash log: `$XDG_STATE_HOME/disker/crash.log` (default `~/.local/state`); dialog via `zenity` or `kdialog` when present.
+- Release: `scripts/package-linux.sh` builds `disker-<v>-linux-x64.tar.gz` (stripped `bin/disker`, desktop entry, 256 px icon, licenses) plus an AUR `disker-bin` `PKGBUILD` and `.SRCINFO` from `packaging/aur/PKGBUILD.in`. CI attaches all three to the release; push the PKGBUILD and .SRCINFO to the AUR repo by hand.
+- Headless runs from an agent shell need no display. A real window needs `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` from the session.
 
 ## Status
 

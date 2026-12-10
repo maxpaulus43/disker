@@ -2,7 +2,7 @@
 name = "disker"
 version = "0.2.0"
 edition = "2024"
-description = "A disk-space visualizer for Windows and macOS"
+description = "A disk-space visualizer for Windows, macOS and Linux"
 license = "MIT"
 repository = "https://github.com/maxpaulus43/disker"
 build = "build.rs"
@@ -14,7 +14,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "31ee2a129bfd5110c0d70
 version = "0.61"
 features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_Shell", "Win32_Security", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation", "Win32_System_Environment"]
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 libc = "0.2"
 trash = "5"
 

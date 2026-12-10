@@ -1,0 +1,24 @@
+pkgname=disker-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="A disk-space visualizer: see what fills your disks on a sunburst map, then clear it out in one go"
+arch=('x86_64')
+url="https://github.com/maxpaulus43/disker"
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'wayland' 'libxkbcommon' 'fontconfig' 'vulkan-icd-loader' 'vulkan-driver')
+optdepends=('libx11: run under X11'
+            'libxcursor: run under X11'
+            'libxi: run under X11'
+            'libxkbcommon-x11: run under X11'
+            'curl: check for updates'
+            'zenity: show a dialog when Disker crashes')
+provides=('disker')
+conflicts=('disker')
+source=("disker-${pkgver}-linux-x64.tar.gz::${url}/releases/download/v${pkgver}/disker-${pkgver}-linux-x64.tar.gz")
+options=('!strip' '!debug')
+sha256sums=('@SHA256@')
+
+package() {
+  install -d "$pkgdir/usr"
+  cp -a --no-preserve=ownership bin share "$pkgdir/usr/"
+}

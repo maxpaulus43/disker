@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Disker
+GenericName=Disk Usage Analyzer
+Comment=See what is filling your disks, then clear it out in one go
+Exec=disker %f
+Icon=io.github.maxpaulus43.disker
+Terminal=false
+Categories=System;Filesystem;
+Keywords=disk;space;usage;storage;cleanup;
+StartupWMClass=io.github.maxpaulus43.disker
